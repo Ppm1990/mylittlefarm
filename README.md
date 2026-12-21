@@ -21,6 +21,23 @@ Die IP-Adresse des Mini-PCs findet man je nach System in den Netzwerk- oder WLAN
 
 ## Deployment mit Portainer
 
+Portainer baut Images aus Git-Stacks nicht in allen Versionen zuverlässig. Deshalb wird das Image **zuerst separat** gebaut und danach vom Stack verwendet.
+
+### 1. Image in Portainer bauen
+
+Unter **Images → Build a new image** diese Werte eintragen:
+
+| Feld | Wert |
+|---|---|
+| Name | `mylittlefarm:latest` |
+| Build method | **URL** (in neueren Versionen die URL-Option unter **Upload**) |
+| URL | `https://github.com/Ppm1990/mylittlefarm.git#main` |
+| Dockerfile path | `Dockerfile` |
+
+Die zur Portainer-Umgebung gehörende Node auswählen und **Build the image** wählen. Das öffentliche Repository wird dabei einschließlich `server/` und `public/` als Build-Kontext geladen. Für einen noch nicht gemergten PR kann hinter der URL statt `#main` der Branch oder Commit stehen, zum Beispiel `#vibe/farm-ausbau-5a4364`.
+
+### 2. Stack mit dem lokalen Image starten
+
 Unter **Stacks → Add stack → Repository** diese Werte verwenden:
 
 | Feld | Wert |
@@ -29,11 +46,9 @@ Unter **Stacks → Add stack → Repository** diese Werte verwenden:
 | Reference | `refs/heads/main` |
 | Compose path | `docker-compose.yml` |
 
-Die Reference muss **vollständig mit `refs/heads/`** eingetragen werden, nicht nur als `main`. Danach **Deploy the stack** wählen. Die Compose-Datei enthält absichtlich kein `image:`: Portainer soll das Image aus dem mitgelieferten Dockerfile bauen und nicht vergeblich aus einer Registry ziehen. Falls die Portainer-Version eine Option wie **Pull latest image** anbietet, diese für den Build deaktivieren.
+Die Reference muss **vollständig mit `refs/heads/`** eingetragen werden, nicht nur als `main`. **Pull latest image** beziehungsweise **Re-pull image** deaktivieren, damit Portainer das vorhandene lokale Image nicht erneut aus einer Registry laden will. Danach **Deploy the stack** wählen.
 
-Für spätere Updates den Stack aus dem aktualisierten Repository **neu bauen** (je nach Portainer-Version **Rebuild image** oder **Build image**) und danach deployen; nur neue Images zu pullen reicht bei diesem lokalen Build nicht aus. Der Spielstand bleibt im Volume `mylittlefarm-data` erhalten.
-
-Bei der Fehlermeldung `pull access denied for mylittlefarm` mit der alten Compose-Datei kann man sofort im Portainer-Stack-Editor die Zeile `image: mylittlefarm:latest` entfernen und den Stack erneut deployen.
+Für Updates zuerst unter **Images → Build a new image** das Image aus dem aktualisierten `#main` neu bauen und anschließend den Stack ohne Re-pull neu erstellen. Der Spielstand bleibt im Volume `mylittlefarm-data` erhalten.
 
 Ohne Docker:
 
