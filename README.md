@@ -2,7 +2,7 @@
 
 Ein gemütliches Browser-Farmspiel für Kinder im lokalen Familiennetz. Mehrere Spieler teilen sich eine große, persistente Karte, besitzen jeweils einen eigenen Hof und können zu Fuß andere Höfe und den gemeinsamen Markt besuchen.
 
-Die erste Version ist als lokaler Prototyp für einen Mini-PC und iPads gedacht. Sie verwendet **Node.js ohne externe npm-Pakete**, **Canvas 2D**, **HTML/CSS/JavaScript ohne Build-Schritt** und **Docker**. Es werden keine externen Grafiken, Schriften, CDNs oder Analysedienste geladen.
+Der Prototyp ist für einen Mini-PC und iPads gedacht. Er verwendet **Node.js ohne externe npm-Pakete**, **Canvas 2D**, **HTML/CSS/JavaScript ohne Build-Schritt** und **Docker**. Es werden keine externen Grafiken, Schriften, CDNs oder Analysedienste geladen.
 
 ## Schnellstart mit Docker
 
@@ -21,6 +21,23 @@ Die IP-Adresse des Mini-PCs findet man je nach System in den Netzwerk- oder WLAN
 
 ## Deployment mit Portainer
 
+Portainer baut Images aus Git-Stacks nicht in allen Versionen zuverlässig. Deshalb wird das Image **zuerst separat** gebaut und danach vom Stack verwendet.
+
+### 1. Image in Portainer bauen
+
+Unter **Images → Build a new image** diese Werte eintragen:
+
+| Feld | Wert |
+|---|---|
+| Name | `mylittlefarm:latest` |
+| Build method | **URL** (in neueren Versionen die URL-Option unter **Upload**) |
+| URL | `https://github.com/Ppm1990/mylittlefarm.git#main` |
+| Dockerfile path | `Dockerfile` |
+
+Die zur Portainer-Umgebung gehörende Node auswählen und **Build the image** wählen. Das öffentliche Repository wird dabei einschließlich `server/` und `public/` als Build-Kontext geladen. Für einen noch nicht gemergten PR kann hinter der URL statt `#main` der Branch oder Commit stehen, zum Beispiel `#vibe/farm-ausbau-5a4364`.
+
+### 2. Stack mit dem lokalen Image starten
+
 Unter **Stacks → Add stack → Repository** diese Werte verwenden:
 
 | Feld | Wert |
@@ -29,7 +46,9 @@ Unter **Stacks → Add stack → Repository** diese Werte verwenden:
 | Reference | `refs/heads/main` |
 | Compose path | `docker-compose.yml` |
 
-Die Reference muss **vollständig mit `refs/heads/`** eingetragen werden, nicht nur als `main`. Danach **Deploy the stack** wählen. Für spätere Updates **Pull and redeploy** verwenden. Der Spielstand bleibt im Volume `mylittlefarm-data` erhalten.
+Die Reference muss **vollständig mit `refs/heads/`** eingetragen werden, nicht nur als `main`. **Pull latest image** beziehungsweise **Re-pull image** deaktivieren, damit Portainer das vorhandene lokale Image nicht erneut aus einer Registry laden will. Danach **Deploy the stack** wählen.
+
+Für Updates zuerst unter **Images → Build a new image** das Image aus dem aktualisierten `#main` neu bauen und anschließend den Stack ohne Re-pull neu erstellen. Der Spielstand bleibt im Volume `mylittlefarm-data` erhalten.
 
 Ohne Docker:
 
@@ -44,18 +63,23 @@ Für den Zugriff von anderen Geräten im LAN ohne Docker:
 HOST=0.0.0.0 PORT=3000 npm start
 ```
 
-## Was die erste Version enthält
+## Was der Prototyp enthält
 
 - eine zusammenhängende Karte mit 20 eigenen Farmparzellen, Wegen und einem zentralen Gemeinschaftsmarkt
+- doppelt so große Höfe: **32 × 20 = 640 Rasterfelder pro Farm** statt bisher 20 × 16 = 320; die Gesamtkarte ist 220 × 100 Felder groß
 - automatische Farmvergabe beim Beitritt; bis zu 20 Spieler können eigene Höfe erhalten
 - persistente Spieler, Höfe, Objekte, Münzen, Inventare und Spielzeit in `data/world.json` beziehungsweise im Docker-Volume
 - gemeinsame Spielerpositionen und Online-/Offline-Anzeige
 - Laufen mit Touch-Joystick, WASD oder Pfeiltasten; Besuche ohne Teleporter
 - Besuchsrechte: Auf fremden Höfen sind Füttern und Streicheln in Tiernähe erlaubt, aber kein Bauen, Verschieben, Ernten oder Verkaufen
 - großes, einrastendes Platzierungsraster mit festen Footprints, grüner/roter Vorschau und Kollisionsprüfung auf Client und Server
-- Bauernhaus, Scheune, Hühnerstall, Weide, Gemüse- und Kürbisbeete, Zäune, Wege, Bäume, Blumen, Brunnen und Bänke
+- vier getrennte Katalog-Reiter für Tiere, Gebäude, Felder und Deko
+- Bauernhaus, Scheune, Hühnerstall, Pferdestall, Schweinestall, Schafstall, Silo, Windmühle, Gewächshaus, Hofladen und Weide
+- sieben Feldtypen: Karotten, Kartoffeln, Weizen, Kohl, Erdbeeren, Mais und Kürbisse – jeweils mit eigenem Saatgutpreis, Wachstumsdauer und Ertrag
+- Zäune, Wege, Bäume, Obstbäume, Blumen, Brunnen, Bänke, Vogelscheuchen, Bienenstöcke, Teiche, Heuballen und Laternen
+- eigene Canvas-Vektorgrafiken für Gelände, Gebäude, Tiere, Feldfrüchte, Marktstände, Bauern und Traktor; keine externen Bilddateien
 - Hühner, Kühe, Schafe und Schweine mit Hunger, Durst, Zufriedenheit, Sauberkeit, Pflege und zeitlicher Produktion
-- Eier, Milch, Wolle, Trüffel, Karotten und Kürbisse
+- Eier, Milch, Wolle, Trüffel und alle sieben Feldfrüchte
 - Pflanzen, Gießen, Wachstum, Ernten und Jahreszeiten mit unterschiedlichem Wachstumsfaktor
 - Korb mit Kapazität; Überlauf landet verlustfrei in der Scheune
 - Schubkarre als Kapazitätserweiterung und kaufbarer Traktor mit Anhänger, höherer Kapazität und schnellerer Bewegung
@@ -96,38 +120,44 @@ Ohne Docker liegt der Spielstand standardmäßig unter `data/world.json`. Mit Do
 
 Vor einem Update oder einer Migration sollte der Container gestoppt und das Volume gesichert werden. Die Datei wird atomar über eine temporäre Datei ersetzt. Sie enthält auch die lokalen Sitzungstoken; deshalb sollte sie nicht öffentlich geteilt werden.
 
+Beim Start wird ein Spielstand der Version 1 automatisch auf Version 2 migriert: Parzellen und Objekte werden auf das größere Raster umgerechnet, Spielerpositionen angepasst und neue Produktkategorien mit Nullbestand ergänzt. Münzen, Inventare, Upgrades, Tiere, Felder und Sitzungen bleiben erhalten. Die migrierte Datei wird sofort gespeichert.
+
 ## Tests
 
 ```bash
 npm test
 ```
 
-Die Tests decken unter anderem Farmvergabe, Sitzungen, Raster und Kollisionen, Besuchsrechte, Tierproduktion, Inventarüberlauf, Pflanzenwachstum, Marktpreise, Upgrades, Traktor, Persistenz und die HTTP-API ab.
+Die Tests decken unter anderem Farmvergabe, Sitzungen, Raster und Kollisionen, Besuchsrechte, Tierproduktion, Inventarüberlauf, alle Feldfrüchte, die v1→v2-Migration, Marktpreise, Upgrades, Traktor, Persistenz, die HTTP-API und das Rendern aller Vektorgrafiken ab.
 
 Zusätzliche Syntaxprüfungen:
 
 ```bash
-node --check server/catalog.js
-node --check server/game.js
-node --check server/server.js
-node --check public/game.js
+npm run check
 ```
 
 ## Bewusste Grenzen dieses Prototyps
 
 - Die lokale Version hat einfache Namens- und Token-Anmeldung, aber keine vollständige Internet-Identität, Rollenverwaltung oder Missbrauchsverhinderung. Für eine öffentliche Bereitstellung wären HTTPS, robuste Accounts, Rate-Limits, Moderation, Datenschutzprüfung und ein Sicherheitsreview nötig.
 - Die Karte ist für eine Familie ausgelegt, nicht für einen großen öffentlichen Server.
-- Die Grafik besteht aus Canvas-Vektorformen und Emojis; ihre Darstellung kann je nach iPadOS-Version leicht variieren.
+- Die Welt besteht aus eigenen Canvas-Vektorgrafiken, die Oberfläche nutzt teilweise Emojis; ihre Darstellung kann je nach iPadOS-Version leicht variieren.
 - Die Bewegung wird über kurze HTTP-Updates synchronisiert. Das ist für das lokale WLAN gedacht und bewusst einfacher als ein zusätzlicher WebSocket-Stack.
 - Ein Service Worker für vollständiges Offline-Spielen ist nicht enthalten, weil die gemeinsame Welt und die Spieleraktionen einen Server benötigen. Das Web-App-Manifest ermöglicht das Ablegen auf dem Home-Bildschirm, sofern der verwendete Browser dies über HTTP im lokalen Netz erlaubt.
+
+## Backlog
+
+Weitere Wünsche und noch offene Ideen stehen in [BACKLOG.md](BACKLOG.md).
 
 ## Projektstruktur
 
 ```text
-server/catalog.js   Weltgröße, Preise, Tiere, Gebäude und Upgrades
-server/game.js      Serverseitige Spielregeln, Tick und Persistenz
+BACKLOG.md          Geplante Erweiterungen und offene Ideen
+server/catalog.js   Weltgröße, Preise, Tiere, Gebäude, Felder und Upgrades
+server/game.js      Serverseitige Spielregeln, Tick, Migration und Persistenz
 server/server.js    HTTP-API und statische Dateiauslieferung
-public/             Browser-Client ohne Build-Schritt
+public/art.js       Eigene Canvas-Vektorgrafiken ohne externe Assets
+public/game.js      Browser-Client ohne Build-Schritt
+public/             Weiteres HTML, CSS und Web-App-Assets
 test/               Node-Testrunner-Tests
 Dockerfile          Container-Build
 docker-compose.yml  Lokaler Start mit persistentem Volume

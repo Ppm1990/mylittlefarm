@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const canvas = $('world');
   const ctx = canvas.getContext('2d', { alpha: false });
+  const art = window.FarmArt || null;
   const STORAGE_KEY = 'mylittlefarm.session.v1';
   const TILE_FALLBACK = 48;
 
@@ -353,13 +354,17 @@
 
   function objectDefinition(object) {
     if (!config || !object) return null;
-    return config.animals[object.type] || config.buildings[object.type] || { name: object.type, icon: '❓', cost: 0 };
+    return config.animals[object.type] || config.buildings[object.type] || (config.fields && config.fields[object.type]) || { name: object.type, icon: '❓', cost: 0 };
+  }
+
+  function isFieldObject(object) {
+    return Boolean(object && config && config.fields && config.fields[object.type]);
   }
 
   function footprint(type) {
     const animal = config.animals[type];
-    const building = config.buildings[type];
-    return { width: animal ? 1 : building ? building.width : 1, height: animal ? 1 : building ? building.height : 1 };
+    const definition = config.buildings[type] || (config.fields && config.fields[type]);
+    return { width: animal ? 1 : definition ? definition.width : 1, height: animal ? 1 : definition ? definition.height : 1 };
   }
 
   function canPlaceClient(type, x, y, ignoreId) {
@@ -374,7 +379,8 @@
       if (!overlaps) return false;
       const pasturePair = (object.type === 'pasture' && (candidate.kind === 'animal' || candidate.type === 'path' || candidate.type === 'flowers')) ||
         (candidate.type === 'pasture' && (object.kind === 'animal' || object.type === 'path' || object.type === 'flowers'));
-      return !(pasturePair && !object.solid && !(config.buildings[type] && config.buildings[type].solid));
+      const definition = config.buildings[type] || (config.fields && config.fields[type]);
+      return !(pasturePair && !object.solid && !(definition && definition.solid));
     });
   }
 
@@ -471,6 +477,15 @@
           ctx.fillRect(screen.x, screen.y, size, size);
           ctx.restore();
         }
+        if (art) {
+          art.drawGroundTile(ctx, screen.x, screen.y, size, {
+            tileX: x,
+            tileY: y,
+            plot,
+            season: state.season,
+            zoom
+          });
+        }
       }
     }
 
@@ -514,10 +529,12 @@
     const tile = tileSize();
     const zoom = camera.zoom;
     const stalls = [
-      { dx: 5, dy: 5, icon: '🍎', color: '#e76f51' },
-      { dx: 25, dy: 5, icon: '🧺', color: '#2a9d8f' },
-      { dx: 5, dy: 25, icon: '🌻', color: '#e9c46a' },
-      { dx: 25, dy: 25, icon: '🚜', color: '#457b9d' }
+      { dx: 6, dy: 6, icon: '🥕', color: '#e76f51' },
+      { dx: 31, dy: 6, icon: '🥛', color: '#2a9d8f' },
+      { dx: 55, dy: 6, icon: '🌾', color: '#e9c46a' },
+      { dx: 6, dy: 29, icon: '🍓', color: '#9b5de5' },
+      { dx: 31, dy: 29, icon: '🧺', color: '#457b9d' },
+      { dx: 55, dy: 29, icon: '🎃', color: '#ef8354' }
     ];
     for (const stall of stalls) {
       const x = market.x + stall.dx;
@@ -526,6 +543,15 @@
       const screen = worldToScreen(x, y);
       const width = 5 * tile * zoom;
       const height = 3 * tile * zoom;
+      if (art) {
+        art.drawMarketStall(ctx, screen.x, screen.y, width, height, {
+          color: stall.color,
+          product: stall.icon,
+          time: state.elapsed,
+          zoom
+        });
+        continue;
+      }
       ctx.save();
       ctx.fillStyle = 'rgba(36,81,47,.18)';
       ctx.beginPath();
@@ -604,6 +630,21 @@
     const height = object.height * tile * zoom;
     const definition = objectDefinition(object);
     const selected = object.id === selectedObjectId;
+    if (art) {
+      art.drawObject(ctx, object, {
+        x: screen.x,
+        y: screen.y,
+        width,
+        height,
+        zoom
+      }, {
+        config,
+        state,
+        selected,
+        time: state.elapsed
+      });
+      return;
+    }
     ctx.save();
     if (selected) {
       ctx.strokeStyle = '#fff3a6';
@@ -634,7 +675,7 @@
         ctx.arc(screen.x + width * .18, screen.y + height * .18, 6 * zoom, 0, Math.PI * 2);
         ctx.fill();
       }
-    } else if (object.type === 'field' || object.type === 'pumpkinField') {
+    } else if (isFieldObject(object)) {
       ctx.fillStyle = '#8b6245';
       roundedRect(screen.x + 2, screen.y + 2, width - 4, height - 4, 7 * zoom);
       ctx.fill();
@@ -739,6 +780,13 @@
       if (!visibleRect(position.x - 1, position.y - 1, 2, 2, 100)) continue;
       const screen = worldToScreen(position.x, position.y);
       const radius = 15 * zoom;
+      if (art) {
+        art.drawPlayer(ctx, player, screen.x, screen.y, zoom, {
+          own: player.id === playerId,
+          time: state.elapsed
+        });
+        continue;
+      }
       ctx.save();
       if (player.ridingTractor) {
         ctx.fillStyle = '#397d46';
@@ -812,7 +860,7 @@
     $('locationBadge').textContent = location;
     $('visitBanner').textContent = visit;
     $('visitBanner').classList.toggle('hidden', !visit);
-    let objective = 'Pflege deine Tiere und schau nach dem Gemüsebeet. Tippe ein Objekt in deiner Nähe an.';
+    let objective = 'Pflege deine Tiere und schau nach deinen Feldern. Tippe ein Objekt in deiner Nähe an.';
     if (buildType) objective = `Bauen: ${objectDefinition({ type: buildType }).name} auswählen und auf ein grünes Rasterfeld tippen.`;
     else if (movingObjectId) objective = 'Tippe auf ein grünes Rasterfeld, um das Objekt zu verschieben. Esc bricht ab.';
     else if (me.basketCount > 0) objective = `Dein Korb ist voll mit ${me.basketCount} Produkten. Lauf zum Markt in der Kartenmitte und verkaufe sie.`;
@@ -896,14 +944,16 @@
 
   function renderBuildPanel() {
     $('panelTitle').textContent = '🏗️ Was möchtest du bauen?';
-    const tabHtml = [['animals', '🐔 Tiere'], ['buildings', '🏡 Gebäude'], ['deco', '🌸 Deko']].map(([id, label]) => `<button data-tab="${id}" class="${catalogTab === id ? 'active' : ''}">${label}</button>`).join('');
+    const tabHtml = [['animals', '🐔 Tiere'], ['buildings', '🏡 Gebäude'], ['fields', '🥕 Felder'], ['deco', '🌸 Deko']].map(([id, label]) => `<button data-tab="${id}" class="${catalogTab === id ? 'active' : ''}">${label}</button>`).join('');
     let entries;
     if (catalogTab === 'animals') entries = Object.entries(config.animals);
-    else if (catalogTab === 'buildings') entries = Object.entries(config.buildings).filter(([, definition]) => definition.category === 'Gebäude');
+    else if (catalogTab === 'buildings') entries = Object.entries(config.buildings).filter(([, definition]) => ['Gebäude', 'Tierbereich'].includes(definition.category));
+    else if (catalogTab === 'fields') entries = Object.entries(config.fields || {});
     else entries = Object.entries(config.buildings).filter(([, definition]) => definition.category === 'Deko');
     const items = entries.map(([type, definition]) => {
       const size = footprint(type);
-      return `<button class="catalogItem ${buildType === type ? 'selected' : ''}" data-build-type="${type}"><span class="catalogIcon">${definition.icon}</span><strong>${escapeHtml(definition.name)}</strong><small>${definition.cost} 🪙 · ${size.width}×${size.height}</small></button>`;
+      const details = definition.crop ? `${definition.growthSeconds}s · Ertrag ${definition.yield}` : `${size.width}×${size.height}`;
+      return `<button class="catalogItem ${buildType === type ? 'selected' : ''}" data-build-type="${type}"><span class="catalogIcon">${definition.icon}</span><strong>${escapeHtml(definition.name)}</strong><small>${definition.cost} 🪙 · ${details}</small>${definition.description ? `<span class="catalogDescription">${escapeHtml(definition.description)}</span>` : ''}</button>`;
     }).join('');
     $('panelBody').innerHTML = `<p class="panelText">Wähle etwas aus. Danach tippe auf ein <strong>grünes</strong> Feld deines Hofs. Rote Felder sind belegt.</p><div class="catalogTabs">${tabHtml}</div><div class="catalogGrid">${items}</div><div class="factBox">Das Raster rastet immer ein. Du kannst Objekte später antippen und verschieben.</div><button class="smallButton danger" data-action="cancel-build">Bau-Modus beenden</button>`;
   }
@@ -992,10 +1042,12 @@
       const animal = config.animals[object.type];
       const progress = Math.min(100, Math.round(object.productionProgress / animal.productionSeconds * 100));
       html += `<section class="panelSection"><h3>Wie geht es dem Tier?</h3>${statRow('🌾 Satt', object.hunger)}${statRow('💧 Durst', object.thirst)}${statRow('🤗 Zufrieden', object.happiness)}${statRow('🧼 Sauber', object.cleanliness)}</section><section class="panelSection"><h3>Produkt: ${config.products[animal.product].icon} ${escapeHtml(config.products[animal.product].name)}</h3><div class="progressTrack"><div class="progressFill" style="width:${progress}%"></div></div><p class="muted">Bereit zum Einsammeln: <strong>${object.readyProducts}</strong> (maximal 3)</p></section><div class="factBox">💡 ${escapeHtml(animal.fact)}</div><section class="panelSection"><h3>Pflegen</h3><div class="actionGrid"><button class="smallButton" data-action="care" data-care="feed" data-id="${object.id}" ${!near || (own && state.me.coins < animal.feedCost) ? 'disabled' : ''}>🌾 Füttern ${own ? `(${animal.feedCost} 🪙)` : '(Besuch gratis)'}</button><button class="smallButton" data-action="care" data-care="water" data-id="${object.id}" ${!near || !own ? 'disabled' : ''}>💧 Tränken</button><button class="smallButton" data-action="care" data-care="pet" data-id="${object.id}" ${!near ? 'disabled' : ''}>🤗 Streicheln</button><button class="smallButton" data-action="care" data-care="clean" data-id="${object.id}" ${!near || !own ? 'disabled' : ''}>🧼 Sauber machen</button></div>${!own ? '<p class="muted">Als Besucher darfst du füttern und streicheln.</p>' : ''}</section>${own ? `<button class="smallButton primarySmall" data-action="collect" data-id="${object.id}" ${!near || object.readyProducts < 1 ? 'disabled' : ''}>${config.products[animal.product].icon} Produkt einsammeln</button><div class="actionGrid"><button class="smallButton" data-action="move-object" data-id="${object.id}" ${!near ? 'disabled' : ''}>↔️ Verschieben</button><button class="smallButton danger" data-action="remove-object" data-id="${object.id}" ${!near ? 'disabled' : ''}>🗑️ Abbauen</button></div>` : ''}`;
-    } else if (object.type === 'field' || object.type === 'pumpkinField') {
+    } else if (isFieldObject(object)) {
       const crop = object.crop;
+      const field = config.fields[object.type];
       const growth = crop ? Math.round(crop.growth * 100) : 0;
-      html += `<section class="panelSection"><h3>Beetstatus</h3>${crop ? `<p>${config.products[crop.type].icon} ${escapeHtml(config.products[crop.type].name)} · ${crop.ready ? '<strong class="good">reif zur Ernte</strong>' : `${growth}% gewachsen`}</p><div class="progressTrack"><div class="progressFill" style="width:${growth}%"></div></div><p class="muted">${crop.wateredUntil > state.elapsed ? '💧 Gut gegossen – wächst schneller.' : 'Noch nicht gegossen.'}</p>` : '<p>Das Beet ist frei für neue Samen.</p>'}</section>${own ? `<div class="actionGrid"><button class="smallButton" data-action="plant" data-id="${object.id}" ${!near || crop ? 'disabled' : ''}>🌱 Samen pflanzen</button><button class="smallButton" data-action="water" data-id="${object.id}" ${!near || !crop || crop.ready ? 'disabled' : ''}>💧 Gießen</button><button class="smallButton primarySmall" data-action="harvest" data-id="${object.id}" ${!near || !crop || !crop.ready ? 'disabled' : ''}>🧺 Ernten</button><button class="smallButton" data-action="move-object" data-id="${object.id}" ${!near ? 'disabled' : ''}>↔️ Verschieben</button><button class="smallButton danger" data-action="remove-object" data-id="${object.id}" ${!near ? 'disabled' : ''}>🗑️ Abbauen</button></div>` : '<p class="muted">Nur der Hofbesitzer darf hier pflanzen und ernten.</p>'}`;
+      const product = config.products[field.crop];
+      html += `<section class="panelSection"><h3>Feldstatus</h3><p>${product.icon} <strong>${escapeHtml(product.name)}</strong> · Saatgut ${field.seedCost} 🪙 · Ertrag ${field.yield}</p>${crop ? `<p>${crop.ready ? '<strong class="good">reif zur Ernte</strong>' : `${growth}% gewachsen`}</p><div class="progressTrack"><div class="progressFill" style="width:${growth}%"></div></div><p class="muted">${crop.wateredUntil > state.elapsed ? '💧 Gut gegossen – wächst schneller.' : 'Noch nicht gegossen.'}</p>` : '<p>Das Feld ist frei für neue Samen.</p>'}</section><div class="factBox">💡 ${escapeHtml(product.fact || field.description)}</div>${own ? `<div class="actionGrid"><button class="smallButton" data-action="plant" data-id="${object.id}" ${!near || crop || state.me.coins < field.seedCost ? 'disabled' : ''}>🌱 Samen pflanzen (${field.seedCost} 🪙)</button><button class="smallButton" data-action="water" data-id="${object.id}" ${!near || !crop || crop.ready ? 'disabled' : ''}>💧 Gießen</button><button class="smallButton primarySmall" data-action="harvest" data-id="${object.id}" ${!near || !crop || !crop.ready ? 'disabled' : ''}>🧺 Ernten</button><button class="smallButton" data-action="move-object" data-id="${object.id}" ${!near ? 'disabled' : ''}>↔️ Verschieben</button><button class="smallButton danger" data-action="remove-object" data-id="${object.id}" ${!near ? 'disabled' : ''}>🗑️ Abbauen</button></div>` : '<p class="muted">Nur der Hofbesitzer darf hier pflanzen und ernten.</p>'}`;
     } else {
       html += `<p class="panelText">Rastergröße: ${object.width} × ${object.height} Felder</p>`;
       if (own) html += `<div class="actionGrid"><button class="smallButton" data-action="move-object" data-id="${object.id}" ${!near ? 'disabled' : ''}>↔️ Verschieben</button><button class="smallButton danger" data-action="remove-object" data-id="${object.id}" ${!near ? 'disabled' : ''}>🗑️ Abbauen</button></div><p class="muted">Beim Abbau gibt es die Hälfte der gezahlten Münzen zurück.</p>`;
