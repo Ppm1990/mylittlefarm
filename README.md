@@ -19,6 +19,18 @@ Danach im Browser öffnen:
 
 Die IP-Adresse des Mini-PCs findet man je nach System in den Netzwerk- oder WLAN-Einstellungen. Die Ports und die Host-Bindung sind für das **eigene lokale Netzwerk** vorgesehen; diese Anleitung veröffentlicht den Server nicht im Internet.
 
+## Deployment mit Portainer
+
+Unter **Stacks → Add stack → Repository** diese Werte verwenden:
+
+| Feld | Wert |
+|---|---|
+| Repository URL | `https://github.com/Ppm1990/mylittlefarm.git` |
+| Reference | `refs/heads/main` |
+| Compose path | `docker-compose.yml` |
+
+Die Reference muss **vollständig mit `refs/heads/`** eingetragen werden, nicht nur als `main`. Danach **Deploy the stack** wählen. Für spätere Updates **Pull and redeploy** verwenden. Der Spielstand bleibt im Volume `mylittlefarm-data` erhalten.
+
 Ohne Docker:
 
 ```bash

@@ -1,0 +1,17 @@
+services:
+  mylittlefarm:
+    build: .
+    image: mylittlefarm:latest
+    container_name: mylittlefarm
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      HOST: 0.0.0.0
+      DATA_DIR: /data
+    volumes:
+      - mylittlefarm-data:/data
+    restart: unless-stopped
+
+volumes:
+  mylittlefarm-data:
