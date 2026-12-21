@@ -29,7 +29,11 @@ Unter **Stacks → Add stack → Repository** diese Werte verwenden:
 | Reference | `refs/heads/main` |
 | Compose path | `docker-compose.yml` |
 
-Die Reference muss **vollständig mit `refs/heads/`** eingetragen werden, nicht nur als `main`. Danach **Deploy the stack** wählen. Für spätere Updates **Pull and redeploy** verwenden. Der Spielstand bleibt im Volume `mylittlefarm-data` erhalten.
+Die Reference muss **vollständig mit `refs/heads/`** eingetragen werden, nicht nur als `main`. Danach **Deploy the stack** wählen. Die Compose-Datei enthält absichtlich kein `image:`: Portainer soll das Image aus dem mitgelieferten Dockerfile bauen und nicht vergeblich aus einer Registry ziehen. Falls die Portainer-Version eine Option wie **Pull latest image** anbietet, diese für den Build deaktivieren.
+
+Für spätere Updates den Stack aus dem aktualisierten Repository **neu bauen** (je nach Portainer-Version **Rebuild image** oder **Build image**) und danach deployen; nur neue Images zu pullen reicht bei diesem lokalen Build nicht aus. Der Spielstand bleibt im Volume `mylittlefarm-data` erhalten.
+
+Bei der Fehlermeldung `pull access denied for mylittlefarm` mit der alten Compose-Datei kann man sofort im Portainer-Stack-Editor die Zeile `image: mylittlefarm:latest` entfernen und den Stack erneut deployen.
 
 Ohne Docker:
 

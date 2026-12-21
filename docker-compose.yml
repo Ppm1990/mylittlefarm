@@ -1,7 +1,6 @@
 services:
   mylittlefarm:
     build: .
-    image: mylittlefarm:latest
     container_name: mylittlefarm
     ports:
       - "3000:3000"
