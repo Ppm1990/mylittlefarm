@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#4f8a5b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="MyLittleFarm">
+  <title>MyLittleFarm</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main id="app">
+    <canvas id="world" aria-label="Gemeinsame Bauernhof-Welt"></canvas>
+
+    <header id="topbar" class="hidden">
+      <div class="brand"><span>🚜</span><strong>MyLittleFarm</strong></div>
+      <div id="seasonBadge" class="badge"></div>
+      <div id="locationBadge" class="badge location"></div>
+      <div class="topActions">
+        <div id="coinBadge" class="coinBadge" title="Deine Spielmünzen">🪙 <strong id="coins">0</strong></div>
+        <button id="modeButton" class="iconButton" title="Spielmodus wechseln">🧒</button>
+        <button id="soundButton" class="iconButton" title="Ton an oder aus">🔊</button>
+        <button id="helpButton" class="iconButton" title="Hilfe">?</button>
+      </div>
+    </header>
+
+    <section id="joinScreen" class="screenOverlay">
+      <div class="joinCard">
+        <div class="joinHero">🚜🌻🐔</div>
+        <h1>MyLittleFarm</h1>
+        <p class="lead">Baut eure Höfe, pflegt Tiere und besucht euch auf einer großen gemeinsamen Karte.</p>
+        <label for="playerName">Wie heißt du auf dem Hof?</label>
+        <input id="playerName" maxlength="16" autocomplete="nickname" placeholder="Dein Name">
+        <fieldset>
+          <legend>Wie möchtest du spielen?</legend>
+          <div class="modeChoices">
+            <label class="modeChoice selected" data-mode="easy">
+              <input type="radio" name="joinMode" value="easy" checked>
+              <span class="modeIcon">🧒</span>
+              <strong>Einfach</strong>
+              <small>Große Symbole, direkte Aktionen</small>
+            </label>
+            <label class="modeChoice" data-mode="planner">
+              <input type="radio" name="joinMode" value="planner">
+              <span class="modeIcon">📊</span>
+              <strong>Planer</strong>
+              <small>Zusätzlich Zahlen und Kassenbuch</small>
+            </label>
+          </div>
+        </fieldset>
+        <button id="joinButton" class="primary bigButton">Auf meinen Hof gehen</button>
+        <button id="newFarmerButton" class="textButton hidden">Als neuer Spieler starten</button>
+        <p class="privacyNote">Nur für eure Familie gedacht: keine Werbung, keine Käufe mit echten Geld und kein offener Chat.</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hidden">
+      <div id="objectiveCard" class="objectiveCard"></div>
+      <div id="visitBanner" class="visitBanner hidden"></div>
+      <div id="marketArrow" class="marketArrow hidden"></div>
+      <div id="toast" class="toast hidden"></div>
+      <div id="factCard" class="factCard hidden"></div>
+
+      <div id="joystick" class="joystick" aria-label="Bewegung">
+        <div class="joystickRing"></div>
+        <div id="joystickKnob" class="joystickKnob"></div>
+        <span class="joystickLabel">laufen</span>
+      </div>
+
+      <nav id="actionBar" aria-label="Farmaktionen">
+        <button id="buildButton" class="actionButton"><span>🏗️</span><small>Bauen</small></button>
+        <button id="bagButton" class="actionButton"><span>🧺</span><small>Korb</small></button>
+        <button id="marketButton" class="actionButton"><span>🏪</span><small>Markt</small></button>
+        <button id="upgradeButton" class="actionButton"><span>⬆️</span><small>Upgrades</small></button>
+        <button id="tractorButton" class="actionButton hidden"><span>🚜</span><small>Traktor</small></button>
+        <button id="mapButton" class="actionButton"><span>🗺️</span><small>Karte</small></button>
+      </nav>
+
+      <div id="zoomControls" class="zoomControls">
+        <button id="zoomIn" class="iconButton" title="Näher">+</button>
+        <button id="zoomOut" class="iconButton" title="Weiter weg">−</button>
+      </div>
+    </section>
+
+    <aside id="panel" class="panel hidden" aria-live="polite">
+      <div class="panelHeader">
+        <h2 id="panelTitle"></h2>
+        <button id="panelClose" class="iconButton" title="Schließen">×</button>
+      </div>
+      <div id="panelBody" class="panelBody"></div>
+    </aside>
+
+    <section id="helpModal" class="screenOverlay hidden">
+      <div class="helpCard">
+        <div class="panelHeader"><h2>So funktioniert dein Hof</h2><button id="helpClose" class="iconButton">×</button></div>
+        <div class="helpGrid">
+          <section><h3>🏃 Unterwegs</h3><p>Mit dem Joystick oder WASD/Pfeiltasten läufst du über Straßen zu anderen Höfen und zum Markt. Auf fremden Höfen darfst du Tiere füttern und streicheln.</p></section>
+          <section><h3>🏗️ Bauen</h3><p>Wähle ein Objekt und tippe auf ein grünes Rasterfeld deines eigenen Hofs. Rote Felder sind belegt oder passen nicht. Geplatzte Objekte kannst du später verschieben.</p></section>
+          <section><h3>🐔 Tiere & Beete</h3><p>Tippe ein Tier oder Beet in deiner Nähe an. Füttern, tränken, streicheln und säubern halten Tiere zufrieden. Reife Produkte sammelst du in deinem Korb ein.</p></section>
+          <section><h3>🏪 Geld verdienen</h3><p>Laufe mit deinem Korb zum Markt in der Kartenmitte. Dort verkaufst du Ernten zu festen Preisen und kaufst Schubkarre oder Traktor.</p></section>
+          <section><h3>🌱 Lernziele</h3><p>Verantwortung, Ursache und Wirkung, räumliches Planen und Rücksicht entstehen ganz nebenbei. Niemand verliert Tiere oder Ernten durch eine Pause.</p></section>
+          <section><h3>⌨️ Tastatur</h3><p>WASD/Pfeile: laufen · B: bauen · I: Korb · M: Markt · Esc: abbrechen · Plus/Minus: Zoom</p></section>
+        </div>
+        <p class="privacyNote">Der Spielstand liegt auf dem Server. Für das lokale Familiennetz ist keine Internetverbindung nötig.</p>
+      </div>
+    </section>
+  </main>
+  <script src="/game.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "mylittlefarm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ein gemütliches Browser-Farmspiel für Kinder im lokalen Netz",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test test/*.test.js && node test/client-smoke.js",
+    "check": "node --check server/catalog.js && node --check server/game.js && node --check server/server.js && node --check public/game.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
