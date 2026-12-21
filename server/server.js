@@ -66,9 +66,11 @@ function serveStatic(request, response, pathname) {
       sendJson(response, 404, { ok: false, error: 'Datei nicht gefunden.' });
       return;
     }
+    const extension = path.extname(filename);
+    const cacheControl = ['.html', '.css', '.js'].includes(extension) ? 'no-cache' : 'public, max-age=300';
     response.writeHead(200, {
-      'Content-Type': MIME_TYPES[path.extname(filename)] || 'application/octet-stream',
-      'Cache-Control': path.extname(filename) === '.html' ? 'no-cache' : 'public, max-age=300',
+      'Content-Type': MIME_TYPES[extension] || 'application/octet-stream',
+      'Cache-Control': cacheControl,
       'X-Content-Type-Options': 'nosniff'
     });
     response.end(content);

@@ -31,7 +31,37 @@
 
     <section id="joinScreen" class="screenOverlay">
       <div class="joinCard">
-        <div class="joinHero">🚜🌻🐔</div>
+        <div class="joinHero" aria-hidden="true">
+          <svg viewBox="0 0 520 180" role="img">
+            <defs>
+              <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#dff4f2"/>
+                <stop offset="1" stop-color="#f8efc9"/>
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="516" height="176" rx="26" fill="url(#sky)" stroke="#b7d3a5" stroke-width="4"/>
+            <circle cx="443" cy="42" r="24" fill="#f7cf4a"/>
+            <g fill="#fff" opacity=".85"><ellipse cx="105" cy="39" rx="35" ry="12"/><ellipse cx="132" cy="34" rx="24" ry="15"/><ellipse cx="353" cy="30" rx="29" ry="10"/></g>
+            <path d="M3 133 Q95 82 190 130 Q295 73 517 126 L517 177 L3 177Z" fill="#8fc77e"/>
+            <path d="M3 151 Q130 112 250 150 Q390 105 517 145 L517 177 L3 177Z" fill="#6faa62"/>
+            <g stroke="#705043" stroke-width="3" stroke-linejoin="round">
+              <path d="M188 76 L249 35 L312 76Z" fill="#a94f42"/>
+              <path d="M198 75 H303 V140 H198Z" fill="#c96b50"/>
+              <path d="M232 94 H270 V140 H232Z" fill="#704536"/>
+              <path d="M232 94 L270 140 M270 94 L232 140" stroke="#f5e3c2"/>
+              <path d="M318 63 Q340 43 362 63 V140 H318Z" fill="#b8c9c4"/>
+              <path d="M318 63 Q340 43 362 63" fill="#d8e1d8"/>
+            </g>
+            <g stroke="#fff0cf" stroke-width="3"><path d="M207 88 H225 V106 H207Z M278 88 H296 V106 H278Z" fill="#bfe4e5"/><path d="M216 88 V106 M207 97 H225 M287 88 V106 M278 97 H296"/></g>
+            <g stroke="#695043" stroke-width="3"><path d="M68 93 L112 59 L157 93Z" fill="#b85445"/><path d="M77 92 H149 V137 H77Z" fill="#f4d8a7"/><path d="M103 108 H124 V137 H103Z" fill="#76503b"/></g>
+            <path d="M84 103 H96 V116 H84Z M132 103 H144 V116 H132Z" fill="#bfe4e5" stroke="#fff0cf" stroke-width="2"/>
+            <g><path d="M423 86 V145" stroke="#805b3c" stroke-width="12"/><circle cx="423" cy="69" r="38" fill="#3f7d4e"/><circle cx="397" cy="86" r="27" fill="#4e9154"/><circle cx="449" cy="87" r="28" fill="#357047"/><circle cx="413" cy="52" r="23" fill="#65a85c"/></g>
+            <g stroke="#80613f" stroke-width="4"><path d="M15 139 V163 M52 134 V158 M89 132 V156 M15 145 H89 M15 155 H89"/></g>
+            <g transform="translate(270 137)"><path d="M-38 0 H27 V20 H-38Z" fill="#3f8751" stroke="#285c3b" stroke-width="3"/><path d="M-5-25 H22 V0 H-5Z" fill="#63a85b" stroke="#285c3b" stroke-width="3"/><path d="M-10-25 H27 L20-34 H-7Z" fill="#f4d35e"/><circle cx="-25" cy="22" r="14" fill="#2e3b35"/><circle cx="20" cy="22" r="11" fill="#2e3b35"/><circle cx="-25" cy="22" r="6" fill="#d7c36a"/><circle cx="20" cy="22" r="5" fill="#d7c36a"/></g>
+            <g transform="translate(170 145)"><ellipse cx="0" cy="8" rx="15" ry="11" fill="#fff3dc"/><circle cx="11" cy="-2" r="9" fill="#fff8e8"/><path d="M19-2 L29 2 L19 5Z" fill="#e9b83f"/><circle cx="14" cy="-5" r="2" fill="#2e3830"/><path d="M7-11 Q10-20 14-11" fill="#d95f50"/></g>
+            <g fill="#f7cf4a"><circle cx="42" cy="119" r="5"/><circle cx="376" cy="127" r="5"/><circle cx="482" cy="132" r="5"/></g>
+          </svg>
+        </div>
         <h1>MyLittleFarm</h1>
         <p class="lead">Baut eure Höfe, pflegt Tiere und besucht euch auf einer großen gemeinsamen Karte.</p>
         <label for="playerName">Wie heißt du auf dem Hof?</label>
@@ -100,8 +130,8 @@
         <div class="panelHeader"><h2>So funktioniert dein Hof</h2><button id="helpClose" class="iconButton">×</button></div>
         <div class="helpGrid">
           <section><h3>🏃 Unterwegs</h3><p>Mit dem Joystick oder WASD/Pfeiltasten läufst du über Straßen zu anderen Höfen und zum Markt. Auf fremden Höfen darfst du Tiere füttern und streicheln.</p></section>
-          <section><h3>🏗️ Bauen</h3><p>Wähle ein Objekt und tippe auf ein grünes Rasterfeld deines eigenen Hofs. Rote Felder sind belegt oder passen nicht. Geplatzte Objekte kannst du später verschieben.</p></section>
-          <section><h3>🐔 Tiere & Beete</h3><p>Tippe ein Tier oder Beet in deiner Nähe an. Füttern, tränken, streicheln und säubern halten Tiere zufrieden. Reife Produkte sammelst du in deinem Korb ein.</p></section>
+          <section><h3>🏗️ Bauen</h3><p>In vier Reitern findest du Tiere, Gebäude, Felder und Deko. Tippe danach auf ein grünes Rasterfeld deines eigenen Hofs. Rote Felder sind belegt oder passen nicht. Platzierte Objekte kannst du später verschieben.</p></section>
+          <section><h3>🐔 Tiere & Felder</h3><p>Tippe ein Tier oder Feld in deiner Nähe an. Füttern, tränken, streicheln und säubern halten Tiere zufrieden. Bei Karotten, Kartoffeln, Weizen, Kohl, Erdbeeren, Mais und Kürbissen pflanzt du Samen, gießt und erntest du.</p></section>
           <section><h3>🏪 Geld verdienen</h3><p>Laufe mit deinem Korb zum Markt in der Kartenmitte. Dort verkaufst du Ernten zu festen Preisen und kaufst Schubkarre oder Traktor.</p></section>
           <section><h3>🌱 Lernziele</h3><p>Verantwortung, Ursache und Wirkung, räumliches Planen und Rücksicht entstehen ganz nebenbei. Niemand verliert Tiere oder Ernten durch eine Pause.</p></section>
           <section><h3>⌨️ Tastatur</h3><p>WASD/Pfeile: laufen · B: bauen · I: Korb · M: Markt · Esc: abbrechen · Plus/Minus: Zoom</p></section>
@@ -110,6 +140,7 @@
       </div>
     </section>
   </main>
+  <script src="/art.js" defer></script>
   <script src="/game.js" defer></script>
 </body>
 </html>

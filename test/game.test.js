@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { Game, productCount } = require('../server/game');
-const { WORLD, BUILDINGS, ANIMALS, UPGRADES, PRODUCTS } = require('../server/catalog');
+const { WORLD, WORLD_VERSION, BUILDINGS, FIELDS, ANIMALS, UPGRADES, PRODUCTS, STARTER_KIT, createPlots } = require('../server/catalog');
 
 function fixture() {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mylittlefarm-test-'));
@@ -36,10 +36,15 @@ test('world has a central market and twenty assignable farms', () => {
     assert.equal(assignable.length, 20);
     assert.equal(game.world.plots.filter(plot => plot.isMarket).length, 4);
     assert.equal(WORLD.market.name, 'Gemeinschaftsmarkt');
+    assert.equal(WORLD.farmWidth * WORLD.farmHeight, 640);
+    assert.equal(WORLD.version, WORLD_VERSION);
+    assert.equal(WORLD_VERSION, 2);
+    assert.ok(FIELDS.potatoField);
+    assert.ok(FIELDS.strawberryField);
     const player = game.join({ name: 'Alpha' });
     assert.equal(game.world.farms[player.farmId].plotId, assignable[0].id);
     assert.equal(game.snapshot(player).me.coins, 80);
-    assert.equal(game.world.objects.filter(object => object.ownerId === player.id).length, 7);
+    assert.equal(game.world.objects.filter(object => object.ownerId === player.id).length, STARTER_KIT.objects.length);
     assert.equal(game.snapshot(player).players[0].token, undefined);
   } finally {
     cleanup();
@@ -151,6 +156,83 @@ test('fields grow, water speeds growth and harvest enters inventory', () => {
     assert.equal(field.crop.type, 'carrot');
     game.command(player.id, player.token, { type: 'water', objectId: field.id });
     assert.ok(field.crop.wateredUntil > game.world.elapsed);
+  } finally {
+    cleanup();
+  }
+});
+
+test('every field catalog entry plants and harvests its own crop and yield', () => {
+  const { game, cleanup } = fixture();
+  try {
+    const player = game.join({ name: 'CropTester' });
+    const farm = game.getFarm(player);
+    player.coins = 1000;
+    for (const [type, definition] of Object.entries(FIELDS)) {
+      const field = game.addObject(farm.id, type, farm.x + 1, farm.y + 1, true);
+      putPlayerAtObject(game, player, field);
+      field.crop = { type: definition.crop, growth: 1, wateredUntil: 0, ready: true };
+      const harvest = game.command(player.id, player.token, { type: 'harvest', objectId: field.id });
+      assert.equal(harvest.ok, true);
+      assert.equal(player.basket[definition.crop], definition.yield);
+      const beforePlanting = player.coins;
+      game.command(player.id, player.token, { type: 'plant', objectId: field.id });
+      assert.equal(field.crop.type, definition.crop);
+      assert.equal(player.coins, beforePlanting - definition.seedCost);
+      player.basket[definition.crop] = 0;
+    }
+  } finally {
+    cleanup();
+  }
+});
+
+test('version 1 saves migrate to the larger world without losing player progress', () => {
+  const { dataFile, cleanup } = fixture();
+  try {
+    const plots = createPlots().map(plot => ({
+      ...plot,
+      x: 4 + plot.col * 24,
+      y: 4 + plot.row * 20,
+      width: 20,
+      height: 16
+    }));
+    const legacy = {
+      version: 1,
+      createdAt: 1,
+      elapsed: 42,
+      nextPlayerNumber: 2,
+      nextObjectNumber: 3,
+      players: {
+        p1: {
+          id: 'p1', token: 'token', name: 'Alt', color: '#e76f51', mode: 'planner', farmId: 'farm-p1',
+          x: 14, y: 12, input: { x: 0, y: 0 }, lastInputAt: 0, lastSeen: Date.now(), createdAt: 1,
+          coins: 123, basket: { egg: 2 }, storage: { carrot: 1 }, upgrades: ['wheelbarrow'], ridingTractor: false, ledger: []
+        }
+      },
+      farms: {
+        'farm-p1': { id: 'farm-p1', plotId: 'plot-0-0', ownerId: 'p1', name: 'Hof von Alt', x: 4, y: 4, width: 20, height: 16, createdAt: 1 }
+      },
+      objects: [
+        { id: 'o1', farmId: 'farm-p1', ownerId: 'p1', type: 'house', kind: 'building', x: 6, y: 6, width: 4, height: 3, solid: true, paid: 120, createdAt: 1 },
+        { id: 'o2', farmId: 'farm-p1', ownerId: 'p1', type: 'field', kind: 'building', x: 8, y: 14, width: 3, height: 2, solid: false, paid: 25, crop: { type: 'carrot', growth: 0.4, wateredUntil: 0, ready: false }, createdAt: 1 }
+      ],
+      plots
+    };
+    fs.writeFileSync(dataFile, JSON.stringify(legacy));
+    const loaded = new Game({ dataFile });
+    const farm = loaded.world.farms['farm-p1'];
+    const player = loaded.world.players.p1;
+    assert.equal(loaded.world.version, WORLD_VERSION);
+    assert.equal(farm.width, 32);
+    assert.equal(farm.height, 20);
+    assert.equal(player.coins, 123);
+    assert.equal(player.basket.egg, 2);
+    assert.equal(player.basket.potato, 0);
+    assert.equal(player.storage.carrot, 1);
+    assert.equal(player.x, 20);
+    assert.equal(player.y, 14);
+    assert.equal(loaded.world.objects.length, 2);
+    assert.ok(loaded.world.objects.every(object => object.x >= farm.x && object.x + object.width <= farm.x + farm.width && object.y >= farm.y && object.y + object.height <= farm.y + farm.height));
+    assert.equal(JSON.parse(fs.readFileSync(dataFile, 'utf8')).version, WORLD_VERSION);
   } finally {
     cleanup();
   }

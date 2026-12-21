@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server/server.js",
     "test": "node --test test/*.test.js && node test/client-smoke.js",
-    "check": "node --check server/catalog.js && node --check server/game.js && node --check server/server.js && node --check public/game.js"
+    "check": "node --check server/catalog.js && node --check server/game.js && node --check server/server.js && node --check public/art.js && node --check public/game.js"
   },
   "engines": {
     "node": ">=18"

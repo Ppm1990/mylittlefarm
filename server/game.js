@@ -3,14 +3,17 @@ const fs = require('fs');
 const path = require('path');
 const {
   WORLD,
+  WORLD_VERSION,
   PRODUCTS,
   ANIMALS,
   BUILDINGS,
+  FIELDS,
   UPGRADES,
   STARTER_KIT,
   CARE,
   SEASONS,
-  createPlots
+  createPlots,
+  getDefinition
 } = require('./catalog');
 
 const PLAYER_COLORS = ['#e76f51', '#2a9d8f', '#457b9d', '#9b5de5', '#f15bb5', '#00bbf9', '#ef8354', '#606c38'];
@@ -32,6 +35,89 @@ function emptyProducts() {
   return Object.fromEntries(Object.keys(PRODUCTS).map(key => [key, 0]));
 }
 
+function normalizeProducts(products) {
+  return { ...emptyProducts(), ...(products || {}) };
+}
+
+function legacyPlots() {
+  const plots = [];
+  for (let row = 0; row < 4; row += 1) {
+    for (let col = 0; col < 6; col += 1) {
+      plots.push({
+        id: `plot-${col}-${row}`,
+        col,
+        row,
+        x: 4 + col * 24,
+        y: 4 + row * 20,
+        width: 20,
+        height: 16,
+        isMarket: col >= 2 && col <= 3 && row >= 1 && row <= 2
+      });
+    }
+  }
+  return plots;
+}
+
+function migrateLegacyWorld(legacy) {
+  const oldPlots = Array.isArray(legacy.plots) && legacy.plots.length ? legacy.plots : legacyPlots();
+  const plots = createPlots();
+  const oldPlotById = new Map(oldPlots.map(plot => [plot.id, plot]));
+  const newPlotById = new Map(plots.map(plot => [plot.id, plot]));
+  const farms = {};
+  const transitions = new Map();
+  for (const [farmId, farm] of Object.entries(legacy.farms || {})) {
+    const oldPlot = oldPlotById.get(farm.plotId);
+    const newPlot = newPlotById.get(farm.plotId) || plots.find(plot => oldPlot && plot.col === oldPlot.col && plot.row === oldPlot.row);
+    const oldX = oldPlot ? oldPlot.x : farm.x;
+    const oldY = oldPlot ? oldPlot.y : farm.y;
+    const oldWidth = oldPlot ? oldPlot.width : 20;
+    const oldHeight = oldPlot ? oldPlot.height : 16;
+    const newX = newPlot ? newPlot.x : farm.x;
+    const newY = newPlot ? newPlot.y : farm.y;
+    const newWidth = newPlot ? newPlot.width : WORLD.farmWidth;
+    const newHeight = newPlot ? newPlot.height : WORLD.farmHeight;
+    farms[farmId] = { ...farm, x: newX, y: newY, width: newWidth, height: newHeight };
+    transitions.set(farmId, { oldX, oldY, oldWidth, oldHeight, newX, newY, newWidth, newHeight });
+  }
+  const objects = (legacy.objects || []).map(object => {
+    const transition = transitions.get(object.farmId);
+    if (!transition) return { ...object };
+    const relativeX = (object.x - transition.oldX) / transition.oldWidth;
+    const relativeY = (object.y - transition.oldY) / transition.oldHeight;
+    const x = transition.newX + relativeX * transition.newWidth;
+    const y = transition.newY + relativeY * transition.newHeight;
+    return {
+      ...object,
+      x: Math.round(clamp(x, transition.newX, transition.newX + transition.newWidth - object.width)),
+      y: Math.round(clamp(y, transition.newY, transition.newY + transition.newHeight - object.height))
+    };
+  });
+  const players = {};
+  for (const [playerId, player] of Object.entries(legacy.players || {})) {
+    const oldPlot = oldPlots.find(plot => player.x >= plot.x && player.x <= plot.x + plot.width && player.y >= plot.y && player.y <= plot.y + plot.height);
+    const newPlot = oldPlot ? newPlotById.get(oldPlot.id) : null;
+    const x = newPlot ? newPlot.x + ((player.x - oldPlot.x) / oldPlot.width) * newPlot.width : (player.x / 148) * WORLD.width;
+    const y = newPlot ? newPlot.y + ((player.y - oldPlot.y) / oldPlot.height) * newPlot.height : (player.y / 84) * WORLD.height;
+    players[playerId] = {
+      ...player,
+      x: clamp(x, 1, WORLD.width - 1),
+      y: clamp(y, 1, WORLD.height - 1),
+      basket: normalizeProducts(player.basket),
+      storage: normalizeProducts(player.storage),
+      upgrades: Array.isArray(player.upgrades) ? player.upgrades : [],
+      ledger: Array.isArray(player.ledger) ? player.ledger : []
+    };
+  }
+  return {
+    ...legacy,
+    version: WORLD_VERSION,
+    players,
+    farms,
+    objects,
+    plots
+  };
+}
+
 function productCount(products) {
   return Object.values(products || {}).reduce((sum, value) => sum + Number(value || 0), 0);
 }
@@ -40,12 +126,21 @@ class Game {
   constructor(options = {}) {
     this.dataFile = options.dataFile || path.join(__dirname, '..', 'data', 'world.json');
     this.lastSaveAt = 0;
+    this.needsMigrationSave = false;
     this.world = this.load() || this.createWorld();
+    if (this.needsMigrationSave) {
+      for (const player of Object.values(this.world.players)) {
+        const safe = this.findSafePosition(player.x, player.y);
+        player.x = safe.x;
+        player.y = safe.y;
+      }
+      this.save();
+    }
   }
 
   createWorld() {
     return {
-      version: 1,
+      version: WORLD_VERSION,
       createdAt: Date.now(),
       elapsed: 0,
       nextPlayerNumber: 1,
@@ -60,8 +155,12 @@ class Game {
   load() {
     try {
       const parsed = JSON.parse(fs.readFileSync(this.dataFile, 'utf8'));
-      if (parsed.version !== 1 || !parsed.players || !parsed.farms || !Array.isArray(parsed.objects)) {
+      if (![1, WORLD_VERSION].includes(parsed.version) || !parsed.players || !parsed.farms || !Array.isArray(parsed.objects)) {
         return null;
+      }
+      if (parsed.version === 1) {
+        this.needsMigrationSave = true;
+        return migrateLegacyWorld(parsed);
       }
       return parsed;
     } catch (error) {
@@ -91,6 +190,7 @@ class Game {
       products: PRODUCTS,
       animals: ANIMALS,
       buildings: BUILDINGS,
+      fields: FIELDS,
       upgrades: UPGRADES,
       care: CARE,
       seasons: SEASONS,
@@ -187,13 +287,16 @@ class Game {
     for (const starter of STARTER_KIT.objects) {
       this.addObject(farmId, starter.type, plot.x + starter.dx, plot.y + starter.dy, true);
     }
+    const safeSpawn = this.findSafePosition(player.x, player.y);
+    player.x = safeSpawn.x;
+    player.y = safeSpawn.y;
     const firstChicken = this.world.objects.find(object => object.farmId === farmId && object.type === 'chicken');
     if (firstChicken) {
       firstChicken.readyProducts = 1;
     }
-    const starterField = this.world.objects.find(object => object.farmId === farmId && object.type === 'field');
-    if (starterField) {
-      starterField.crop = { type: 'carrot', growth: 0.3, wateredUntil: 0, ready: false };
+    for (const starterField of this.world.objects.filter(object => object.farmId === farmId && FIELDS[object.type])) {
+      const definition = FIELDS[starterField.type];
+      starterField.crop = { type: definition.crop, growth: 0.3, wateredUntil: 0, ready: false };
     }
     this.save();
     return player;
@@ -201,8 +304,7 @@ class Game {
 
   addObject(farmId, type, x, y, starter = false) {
     const animal = ANIMALS[type];
-    const building = BUILDINGS[type];
-    const definition = animal || building;
+    const definition = getDefinition(type);
     if (!definition) {
       throw new Error('Unbekanntes Objekt.');
     }
@@ -229,7 +331,7 @@ class Game {
       object.readyProducts = 0;
       object.careCount = 0;
     }
-    if (type === 'field' || type === 'pumpkinField') {
+    if (FIELDS[type]) {
       object.crop = null;
     }
     this.world.objects.push(object);
@@ -294,8 +396,7 @@ class Game {
 
   canPlace(farm, type, x, y, ignoreId = null) {
     const animal = ANIMALS[type];
-    const building = BUILDINGS[type];
-    const definition = animal || building;
+    const definition = getDefinition(type);
     if (!definition || !Number.isInteger(x) || !Number.isInteger(y)) {
       return false;
     }
@@ -387,7 +488,7 @@ class Game {
       }
       case 'build': {
         const farm = this.requireInsideOwnFarm(player);
-        const definition = ANIMALS[command.buildType] || BUILDINGS[command.buildType];
+        const definition = getDefinition(command.buildType);
         if (!definition) {
           throw new Error('Das kann man nicht bauen.');
         }
@@ -419,12 +520,12 @@ class Game {
       case 'removeObject': {
         const object = this.requireOwnObject(player, command.objectId);
         this.requireNearObject(player, object);
-        const definition = ANIMALS[object.type] || BUILDINGS[object.type];
+        const definition = getDefinition(object.type);
         const refund = Math.floor((object.paid || 0) * 0.5);
         this.world.objects = this.world.objects.filter(candidate => candidate.id !== object.id);
         player.coins += refund;
         if (refund > 0) {
-          this.addLedger(player, `Verkauf: ${definition.name}`, refund);
+          this.addLedger(player, `Verkauf: ${definition ? definition.name : object.type}`, refund);
         }
         result.message = refund > 0 ? `Abgebaut. Du bekommst ${refund} Münzen zurück.` : 'Objekt abgebaut.';
         break;
@@ -457,7 +558,7 @@ class Game {
       case 'plant': {
         const object = this.requireOwnObject(player, command.objectId);
         this.requireNearObject(player, object);
-        const definition = BUILDINGS[object.type];
+        const definition = getDefinition(object.type);
         if (!definition || !definition.crop) {
           throw new Error('Hier kann man nichts anpflanzen.');
         }
@@ -465,9 +566,9 @@ class Game {
           throw new Error('Auf diesem Beet wächst schon etwas.');
         }
         if (object.crop && object.crop.ready) {
-          throw new Error('Ernte zuerst das reife Gemüse.');
+          throw new Error('Ernte zuerst die reifen Pflanzen.');
         }
-        const seedCost = definition.crop === 'pumpkin' ? 5 : 3;
+        const seedCost = definition.seedCost || 3;
         this.spend(player, seedCost, `Saatgut: ${PRODUCTS[definition.crop].name}`);
         object.crop = { type: definition.crop, growth: 0, wateredUntil: 0, ready: false };
         result.message = 'Samen sind in der Erde. Gießen beschleunigt das Wachstum.';
@@ -487,10 +588,11 @@ class Game {
         const object = this.requireOwnObject(player, command.objectId);
         this.requireNearObject(player, object);
         if (!object.crop || !object.crop.ready) {
-          throw new Error('Das Gemüse ist noch nicht reif.');
+          throw new Error('Die Ernte ist noch nicht reif.');
         }
         const product = object.crop.type;
-        const amount = product === 'pumpkin' ? 2 : 3;
+        const definition = getDefinition(object.type);
+        const amount = definition && definition.yield ? definition.yield : 3;
         const stored = this.addProduct(player, product, amount);
         object.crop = null;
         result.message = stored.overflow > 0 ? `${amount} ${PRODUCTS[product].name} geerntet. ${stored.overflow} passen nicht in den Korb und liegen sicher in der Scheune.` : `${amount} ${PRODUCTS[product].name} geerntet und in den Korb gelegt.`;
@@ -582,6 +684,21 @@ class Game {
     return result;
   }
 
+  findSafePosition(x, y) {
+    if (!this.collides(null, x, y)) return { x, y };
+    for (let radius = 1; radius <= 16; radius += 1) {
+      for (let dy = -radius; dy <= radius; dy += 1) {
+        for (let dx = -radius; dx <= radius; dx += 1) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+          const candidateX = clamp(Math.round(x + dx), 1, WORLD.width - 1);
+          const candidateY = clamp(Math.round(y + dy), 1, WORLD.height - 1);
+          if (!this.collides(null, candidateX, candidateY)) return { x: candidateX, y: candidateY };
+        }
+      }
+    }
+    return { x: 1, y: 1 };
+  }
+
   collides(player, x, y) {
     const radius = 0.28;
     if (x < radius || y < radius || x > WORLD.width - radius || y > WORLD.height - radius) {
@@ -630,7 +747,8 @@ class Game {
         }
       }
       if (object.crop && !object.crop.ready) {
-        const definition = BUILDINGS[object.type];
+        const definition = getDefinition(object.type);
+        if (!definition || !definition.growthSeconds) continue;
         const season = Math.floor(this.world.elapsed / 120) % SEASONS.length;
         const seasonFactor = season === 3 ? 0.65 : season === 1 ? 1.1 : 1;
         const watered = object.crop.wateredUntil > this.world.elapsed;
@@ -678,6 +796,7 @@ class Game {
     }));
     return {
       serverTime: Date.now(),
+      version: this.world.version,
       elapsed: this.world.elapsed,
       season: this.season(),
       world: WORLD,

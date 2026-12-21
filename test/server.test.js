@@ -35,9 +35,18 @@ test('HTTP API serves the client, config, join, state and commands', async t => 
   const index = await request(server, '/');
   assert.equal(index.status, 200);
   assert.match(index.body, /MyLittleFarm/);
+  assert.ok(index.body.indexOf('/art.js') < index.body.indexOf('/game.js'));
+  const art = await request(server, '/art.js');
+  assert.equal(art.status, 200);
+  assert.match(art.body, /FarmArt/);
+  assert.equal(art.headers.get('cache-control'), 'no-cache');
   const config = await request(server, '/api/config');
   assert.equal(config.status, 200);
   assert.equal(config.body.config.world.mapCols, 6);
+  assert.equal(config.body.config.world.farmWidth, 32);
+  assert.equal(config.body.config.world.farmHeight, 20);
+  assert.ok(config.body.config.fields.potatoField);
+  assert.ok(config.body.config.fields.cornField);
   const joined = await request(server, '/api/join', { method: 'POST', body: { name: 'HTTP Kind', mode: 'easy' } });
   assert.equal(joined.status, 200);
   assert.equal(joined.body.ok, true);
